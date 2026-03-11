@@ -82,3 +82,7 @@ uvicorn main:app --reload
 ```bash
 pytest tests/ -v
 ```
+
+## Contributors
+
+- [Anand](https://github.com/joan1011)
