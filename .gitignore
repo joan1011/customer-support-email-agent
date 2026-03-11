@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Environment — never commit secrets
+.env
+
+# Generated data
+data_or_knowledge_base/faiss_index/
+data_or_knowledge_base/email_history.json
+data_or_knowledge_base/pending_reviews.json
+data_or_knowledge_base/follow_ups.json
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Support Agent — Test</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <style>
+    .spin { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .fade-in { animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen font-sans">
+
+  <!-- ── Nav ─────────────────────────────────────────────────────────── -->
+  <nav class="bg-indigo-700 text-white shadow-lg sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <i class="fa-solid fa-headset text-xl text-indigo-300"></i>
+        <span class="font-bold text-lg tracking-tight">Customer Support Agent</span>
+      </div>
+      <div class="flex gap-1">
+        <a href="/test" class="px-4 py-2 bg-white/20 rounded-lg text-sm font-semibold flex items-center gap-2">
+          <i class="fa-solid fa-flask"></i> Test
+        </a>
+        <a href="/inbox" class="px-4 py-2 hover:bg-white/10 rounded-lg text-sm font-medium flex items-center gap-2 transition">
+          <i class="fa-solid fa-inbox"></i> Inbox
+        </a>
+        <a href="/api/docs" target="_blank" class="px-4 py-2 hover:bg-white/10 rounded-lg text-sm font-medium flex items-center gap-2 transition">
+          <i class="fa-solid fa-book"></i> API Docs
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ── Page header ──────────────────────────────────────────────────── -->
+  <div class="max-w-7xl mx-auto px-6 py-7">
+    <h1 class="text-2xl font-bold text-slate-800">Test Email Processing</h1>
+    <p class="text-slate-500 mt-1 text-sm">Submit a mock email and watch the agent classify, retrieve context, and draft a reply in real time.</p>
+  </div>
+
+  <!-- ── Main grid ────────────────────────────────────────────────────── -->
+  <div class="max-w-7xl mx-auto px-6 pb-14 grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+    <!-- LEFT: Compose ──────────────────────────────────────────────────── -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="font-semibold text-slate-800 flex items-center gap-2 text-sm">
+          <i class="fa-solid fa-pen-to-square text-indigo-500"></i> Compose Mock Email
+        </h2>
+        <select id="presets" onchange="applyPreset()"
+          class="text-xs border border-slate-200 rounded-lg px-3 py-1.5 text-slate-600 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-300 cursor-pointer">
+          <option value="">⚡ Load preset…</option>
+          <option value="billing">💳 Billing dispute</option>
+          <option value="technical">🐛 Technical crash</option>
+          <option value="general">❓ Plan enquiry</option>
+          <option value="escalation">🔥 Angry / Escalation</option>
+          <option value="spam">🗑️ Spam</option>
+        </select>
+      </div>
+
+      <form id="emailForm" onsubmit="processEmail(event)" class="px-6 py-5 space-y-4 flex-1 flex flex-col">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">From</label>
+            <input id="sender" name="sender" type="email" required value="customer@example.com"
+              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Message ID</label>
+            <input id="msgId" name="msgId" type="text" readonly
+              class="w-full border border-slate-200 bg-slate-50 rounded-lg px-3 py-2 text-sm text-slate-400 cursor-not-allowed" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Subject</label>
+          <input id="subject" name="subject" type="text" required value="I need help with my account"
+            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 transition" />
+        </div>
+        <div class="flex-1 flex flex-col">
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Email Body</label>
+          <textarea id="body" name="body" rows="9" required
+            class="flex-1 w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none transition"
+            placeholder="Write your support email here…">Hi, I need help with my account.</textarea>
+        </div>
+        <div class="flex gap-3 pt-1">
+          <button type="submit" id="submitBtn"
+            class="flex-1 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold py-2.5 rounded-lg text-sm transition flex items-center justify-center gap-2 shadow-sm">
+            <i class="fa-solid fa-paper-plane" id="submitIcon"></i>
+            <span id="btnText">Process Email</span>
+          </button>
+          <button type="button" onclick="resetForm()"
+            class="px-5 py-2.5 border border-slate-200 rounded-lg text-sm text-slate-600 hover:bg-slate-50 transition font-medium">
+            Reset
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- RIGHT: Output ──────────────────────────────────────────────────── -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col min-h-[500px]">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="font-semibold text-slate-800 flex items-center gap-2 text-sm">
+          <i class="fa-solid fa-robot text-indigo-500"></i> Agent Output
+        </h2>
+        <span id="processTime" class="text-xs text-slate-400 hidden"></span>
+      </div>
+
+      <!-- Empty -->
+      <div id="emptyState" class="flex-1 flex flex-col items-center justify-center py-16 text-center px-8">
+        <div class="w-20 h-20 bg-indigo-50 rounded-2xl flex items-center justify-center mb-5">
+          <i class="fa-solid fa-robot text-3xl text-indigo-300"></i>
+        </div>
+        <p class="text-slate-500 font-medium">Submit an email to see the agent output</p>
+        <p class="text-slate-400 text-xs mt-2">The agent will classify, search the knowledge base, and draft a reply</p>
+      </div>
+
+      <!-- Loading -->
+      <div id="loadingState" class="hidden flex-1 flex flex-col items-center justify-center py-16">
+        <div class="relative w-16 h-16 mb-6">
+          <div class="absolute inset-0 rounded-full border-4 border-indigo-100"></div>
+          <div class="absolute inset-0 rounded-full border-4 border-t-indigo-600 spin"></div>
+        </div>
+        <p class="text-slate-600 font-semibold text-sm">Agent processing…</p>
+        <div class="flex items-center gap-2 mt-3 text-xs text-slate-400">
+          <span id="step1" class="flex items-center gap-1"><i class="fa-solid fa-circle-check text-indigo-400"></i>Ingesting</span>
+          <i class="fa-solid fa-chevron-right text-slate-300"></i>
+          <span id="step2" class="text-slate-300">Classifying</span>
+          <i class="fa-solid fa-chevron-right text-slate-300"></i>
+          <span id="step3" class="text-slate-300">Retrieving</span>
+          <i class="fa-solid fa-chevron-right text-slate-300"></i>
+          <span id="step4" class="text-slate-300">Drafting</span>
+        </div>
+      </div>
+
+      <!-- Result -->
+      <div id="resultState" class="hidden flex-1 flex flex-col overflow-y-auto divide-y divide-slate-100">
+
+        <!-- Classification row -->
+        <div class="px-6 py-4 fade-in">
+          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2.5">Classification</p>
+          <div class="flex flex-wrap gap-2" id="badgeRow"></div>
+        </div>
+
+        <!-- Status row -->
+        <div class="px-6 py-4 fade-in" id="statusSection">
+          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2.5">Status</p>
+          <div class="flex flex-wrap gap-2" id="statusRow"></div>
+        </div>
+
+        <!-- KB Context -->
+        <div class="px-6 py-4 fade-in" id="contextSection">
+          <button onclick="toggleContext()" class="flex items-center justify-between w-full text-left group">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide group-hover:text-indigo-500 transition">
+              <i class="fa-solid fa-database mr-1.5"></i>Knowledge Base Context
+              <span id="ctxCount" class="ml-1 bg-indigo-100 text-indigo-600 px-1.5 py-0.5 rounded text-xs font-bold"></span>
+            </p>
+            <i class="fa-solid fa-chevron-down text-slate-300 text-xs transition-transform group-hover:text-indigo-400" id="ctxChevron"></i>
+          </button>
+          <div id="contextContent" class="mt-3 space-y-2 hidden"></div>
+        </div>
+
+        <!-- Draft Reply -->
+        <div class="px-6 py-4 fade-in flex-1 flex flex-col" id="draftSection">
+          <div class="flex items-center justify-between mb-2.5">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+              <i class="fa-solid fa-reply mr-1.5"></i>Draft Reply
+            </p>
+            <button onclick="copyReply()" id="copyBtn"
+              class="text-xs text-indigo-600 hover:text-indigo-800 flex items-center gap-1.5 font-medium transition">
+              <i class="fa-solid fa-copy"></i> Copy
+            </button>
+          </div>
+          <textarea id="draftReply" rows="10" readonly
+            class="flex-1 w-full border border-slate-200 bg-slate-50 rounded-xl px-4 py-3 text-sm text-slate-700 resize-none font-mono leading-relaxed"></textarea>
+        </div>
+
+        <!-- Follow-up notice -->
+        <div id="followupSection" class="hidden px-6 py-3 fade-in bg-amber-50">
+          <p class="text-xs text-amber-700 flex items-center gap-2">
+            <i class="fa-solid fa-clock"></i>
+            <span id="followupText"></span>
+          </p>
+        </div>
+
+        <!-- Error -->
+        <div id="errorSection" class="hidden px-6 py-4 fade-in">
+          <div class="bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex items-start gap-3">
+            <i class="fa-solid fa-circle-exclamation text-red-500 mt-0.5"></i>
+            <span id="errorText" class="text-sm text-red-700"></span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+  /* ── Presets ─────────────────────────────────────────────────────────── */
+  const PRESETS = {
+    billing: {
+      sender: 'john.smith@acmecorp.com',
+      subject: 'Charged twice this month — urgent refund needed',
+      body: `Hi Support Team,
+
+I just reviewed my credit card statement and noticed I was charged $79 twice this month for my Growth plan subscription. This is clearly a billing error and I need it corrected immediately.
+
+My account email is john.smith@acmecorp.com. Please refund the duplicate charge within the next 48 hours or I will need to dispute it with my bank.
+
+Invoice numbers if helpful: INV-20240301 and INV-20240302.
+
+Thanks,
+John Smith`
+    },
+    technical: {
+      sender: 'dev@startup.io',
+      subject: 'App crashes when opening any ticket — entire team blocked',
+      body: `Hello Support,
+
+Since yesterday's update (v2.4.1), our entire team is unable to use the product. Every time anyone tries to open a ticket in the dashboard, the app freezes for about 3 seconds then shows a blank white screen. No error message is displayed.
+
+Steps to reproduce:
+1. Log in with any account (tested on 5 different accounts)
+2. Click "New Ticket" or any existing ticket
+3. App freezes → blank screen
+
+Environment:
+- Browser: Chrome 121 on Windows 11 (also tested on Firefox 122)
+- Our workspace: startup.io
+
+This is a Sev-1 issue for us — we cannot serve our customers at all. Please escalate immediately.
+
+Thanks,
+Dev Team @ Startup.io`
+    },
+    general: {
+      sender: 'procurement@bigcorp.com',
+      subject: 'Questions about Business plan before upgrading',
+      body: `Hi,
+
+We are evaluating SupportDesk for our 35-person customer support team and have a few questions before making a purchase decision:
+
+1. Does the Business plan include Salesforce integration? We are heavily Salesforce-dependent.
+2. How many automation rules are included? We currently have about 40 rules in our existing tool.
+3. Is there a volume discount for annual billing?
+4. Can we get a dedicated onboarding session?
+
+We are aiming to migrate by the end of the month, so a prompt response would be appreciated.
+
+Best regards,
+Procurement Team, BigCorp`
+    },
+    escalation: {
+      sender: 'richard.hammond@angryclients.com',
+      subject: 'FINAL WARNING — No refund after 3 weeks, legal action next',
+      body: `I have now sent SEVEN emails over the past THREE WEEKS about my refund of $599 and received ZERO meaningful response — only automated acknowledgements.
+
+This is completely unacceptable. My subscription was cancelled within the 14-day refund window as your own policy states, yet I have not received a single penny back.
+
+I am formally notifying you that if I do not receive a full refund confirmation within 48 hours, I will be:
+1. Filing a chargeback with my bank
+2. Reporting your company to the consumer protection authority
+3. Sharing my experience publicly on Trustpilot, G2, and Reddit
+
+I expect a response from a HUMAN MANAGER, not an automated bot.
+
+Richard Hammond`
+    },
+    spam: {
+      sender: 'noreply@bulkmailer-promo.xyz',
+      subject: '🚀 EXCLUSIVE: 90% OFF AI Marketing Suite — 24hrs Only!',
+      body: `Congratulations! You've been selected as a VIP partner!
+
+🎉 CLAIM YOUR 90% DISCOUNT NOW 🎉
+
+Our AI-powered marketing platform generates 10x more leads with ZERO effort:
+✅ Unlimited email blasts to 1M+ contacts
+✅ AI copywriting that converts
+✅ Done-for-you landing pages
+
+🔥 OFFER EXPIRES IN: 23:59:47
+
+Click here → http://not-spam-at-all.xyz/claim?utm=email&ref=vip999
+
+This offer is exclusively for YOU. Don't miss out!
+
+Best,
+The Marketing Team
+(Unsubscribe: http://fake-unsub.xyz)`
+    }
+  };
+
+  /* ── Init ──────────────────────────────────────────────────────────────── */
+  window.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('msgId').value = newMsgId();
+  });
+
+  function newMsgId() {
+    return `mock-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  function applyPreset() {
+    const key = document.getElementById('presets').value;
+    if (!key || !PRESETS[key]) return;
+    const p = PRESETS[key];
+    document.getElementById('sender').value = p.sender;
+    document.getElementById('subject').value = p.subject;
+    document.getElementById('body').value = p.body;
+    document.getElementById('msgId').value = newMsgId();
+  }
+
+  function resetForm() {
+    document.getElementById('emailForm').reset();
+    document.getElementById('presets').value = '';
+    document.getElementById('msgId').value = newMsgId();
+    showState('empty');
+  }
+
+  /* ── State management ──────────────────────────────────────────────────── */
+  function showState(state) {
+    ['empty', 'loading', 'result'].forEach(s => {
+      document.getElementById(s + 'State').classList.toggle('hidden', s !== state);
+    });
+  }
+
+  function setSubmitLoading(on) {
+    const btn = document.getElementById('submitBtn');
+    const icon = document.getElementById('submitIcon');
+    const txt = document.getElementById('btnText');
+    btn.disabled = on;
+    if (on) {
+      icon.className = 'fa-solid fa-circle-notch spin';
+      txt.textContent = 'Processing…';
+    } else {
+      icon.className = 'fa-solid fa-paper-plane';
+      txt.textContent = 'Process Email';
+    }
+  }
+
+  /* ── Process email ─────────────────────────────────────────────────────── */
+  async function processEmail(event) {
+    event.preventDefault();
+    setSubmitLoading(true);
+    showState('loading');
+    document.getElementById('processTime').classList.add('hidden');
+
+    const payload = {
+      message_id: document.getElementById('msgId').value,
+      sender: document.getElementById('sender').value,
+      subject: document.getElementById('subject').value,
+      body: document.getElementById('body').value,
+    };
+
+    const start = Date.now();
+
+    try {
+      const res = await fetch('/api/v1/emails/process', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      const elapsed = ((Date.now() - start) / 1000).toFixed(1);
+
+      if (!res.ok) {
+        renderError(data.detail || 'Agent returned an error');
+      } else {
+        renderOutput(data, elapsed);
+        document.getElementById('msgId').value = newMsgId(); // ready for next run
+      }
+    } catch (err) {
+      renderError(err.message);
+    } finally {
+      setSubmitLoading(false);
+    }
+  }
+
+  /* ── Color maps ────────────────────────────────────────────────────────── */
+  const CAT_COLOR = {
+    billing:   'bg-blue-100   text-blue-700   border-blue-200',
+    technical: 'bg-violet-100 text-violet-700 border-violet-200',
+    general:   'bg-teal-100   text-teal-700   border-teal-200',
+    escalation:'bg-red-100    text-red-700    border-red-200',
+    spam:      'bg-slate-100  text-slate-500  border-slate-200',
+  };
+  const URG_COLOR = {
+    low:    'bg-green-100  text-green-700  border-green-200',
+    medium: 'bg-yellow-100 text-yellow-700 border-yellow-200',
+    high:   'bg-orange-100 text-orange-700 border-orange-200',
+    urgent: 'bg-red-100    text-red-700    border-red-200',
+  };
+  const CAT_ICON = {
+    billing:'fa-credit-card', technical:'fa-bug', general:'fa-circle-question',
+    escalation:'fa-fire', spam:'fa-ban',
+  };
+
+  function mkBadge(label, colorClass, iconClass) {
+    return `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${colorClass}">
+      ${iconClass ? `<i class="fa-solid ${iconClass} text-[10px]"></i>` : ''}${label}
+    </span>`;
+  }
+
+  /* ── Render output ─────────────────────────────────────────────────────── */
+  function renderOutput(data, elapsed) {
+    showState('result');
+
+    // Time
+    const pt = document.getElementById('processTime');
+    pt.textContent = `⏱ ${elapsed}s`;
+    pt.classList.remove('hidden');
+
+    // Classification
+    const br = document.getElementById('badgeRow');
+    br.innerHTML = '';
+    if (data.category) br.innerHTML += mkBadge(data.category.toUpperCase(), CAT_COLOR[data.category] || CAT_COLOR.general, CAT_ICON[data.category]);
+    if (data.urgency)  br.innerHTML += mkBadge(data.urgency.toUpperCase(),   URG_COLOR[data.urgency]  || URG_COLOR.medium, 'fa-bolt');
+
+    // Status
+    const sr = document.getElementById('statusRow');
+    sr.innerHTML = '';
+    if (data.reply_sent)          sr.innerHTML += mkBadge('Reply Sent',           'bg-emerald-100 text-emerald-700 border-emerald-200', 'fa-check-circle');
+    if (data.needs_human_review)  sr.innerHTML += mkBadge('Needs Human Review',   'bg-amber-100 text-amber-700 border-amber-200',       'fa-user-clock');
+    if (data.category === 'spam') sr.innerHTML += mkBadge('Discarded (Spam)',      'bg-slate-100 text-slate-500 border-slate-200',       'fa-ban');
+    if (!sr.innerHTML) sr.innerHTML += mkBadge('Processed', 'bg-slate-100 text-slate-500 border-slate-200', 'fa-circle-check');
+    document.getElementById('statusSection').classList.remove('hidden');
+
+    // KB Context
+    const ctxSection = document.getElementById('contextSection');
+    const ctxContent = document.getElementById('contextContent');
+    ctxContent.innerHTML = '';
+    if (data.context && data.context.length > 0) {
+      document.getElementById('ctxCount').textContent = data.context.length;
+      data.context.forEach(snippet => {
+        const lines = snippet.split('\n');
+        const header = lines[0] || '';
+        const body = lines.slice(1).join('\n').trim();
+        ctxContent.innerHTML += `
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs">
+            <p class="font-semibold text-indigo-600 mb-1.5">${escHtml(header)}</p>
+            <p class="text-slate-600 leading-relaxed whitespace-pre-wrap">${escHtml(body)}</p>
+          </div>`;
+      });
+      ctxSection.classList.remove('hidden');
+    } else {
+      ctxSection.classList.add('hidden');
+    }
+
+    // Draft
+    const draftSection = document.getElementById('draftSection');
+    if (data.draft_reply) {
+      document.getElementById('draftReply').value = data.draft_reply;
+      draftSection.classList.remove('hidden');
+    } else {
+      draftSection.classList.add('hidden');
+    }
+
+    // Follow-up
+    const fu = document.getElementById('followupSection');
+    if (data.follow_up_date) {
+      const d = new Date(data.follow_up_date);
+      document.getElementById('followupText').textContent =
+        `Follow-up scheduled: ${d.toLocaleDateString(undefined, { weekday:'long', year:'numeric', month:'long', day:'numeric' })}`;
+      fu.classList.remove('hidden');
+    } else {
+      fu.classList.add('hidden');
+    }
+
+    document.getElementById('errorSection').classList.add('hidden');
+  }
+
+  function renderError(msg) {
+    showState('result');
+    document.getElementById('badgeRow').innerHTML = '';
+    document.getElementById('statusRow').innerHTML = '';
+    document.getElementById('contextSection').classList.add('hidden');
+    document.getElementById('draftSection').classList.add('hidden');
+    document.getElementById('followupSection').classList.add('hidden');
+    document.getElementById('statusSection').classList.add('hidden');
+    const es = document.getElementById('errorSection');
+    es.classList.remove('hidden');
+    document.getElementById('errorText').textContent = msg;
+  }
+
+  function toggleContext() {
+    const content = document.getElementById('contextContent');
+    const chevron = document.getElementById('ctxChevron');
+    const hidden = content.classList.toggle('hidden');
+    chevron.style.transform = hidden ? '' : 'rotate(180deg)';
+  }
+
+  function copyReply() {
+    const text = document.getElementById('draftReply').value;
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.getElementById('copyBtn');
+      btn.innerHTML = '<i class="fa-solid fa-check"></i> Copied!';
+      setTimeout(() => { btn.innerHTML = '<i class="fa-solid fa-copy"></i> Copy'; }, 2000);
+    });
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  </script>
+</body>
+</html>

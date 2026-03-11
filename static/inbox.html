@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Support Agent — Inbox</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <style>
+    .spin { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .fade-in { animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
+    .expand-body { transition: max-height 0.3s ease, opacity 0.2s ease; overflow: hidden; }
+    .expand-body.collapsed { max-height: 0; opacity: 0; }
+    .expand-body.expanded  { max-height: 2000px; opacity: 1; }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen font-sans">
+
+  <!-- ── Nav ───────────────────────────────────────────────────────────── -->
+  <nav class="bg-indigo-700 text-white shadow-lg sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <i class="fa-solid fa-headset text-xl text-indigo-300"></i>
+        <span class="font-bold text-lg tracking-tight">Customer Support Agent</span>
+      </div>
+      <div class="flex gap-1">
+        <a href="/test" class="px-4 py-2 hover:bg-white/10 rounded-lg text-sm font-medium flex items-center gap-2 transition">
+          <i class="fa-solid fa-flask"></i> Test
+        </a>
+        <a href="/inbox" class="px-4 py-2 bg-white/20 rounded-lg text-sm font-semibold flex items-center gap-2">
+          <i class="fa-solid fa-inbox"></i> Inbox
+        </a>
+        <a href="/api/docs" target="_blank" class="px-4 py-2 hover:bg-white/10 rounded-lg text-sm font-medium flex items-center gap-2 transition">
+          <i class="fa-solid fa-book"></i> API Docs
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ── Page header ───────────────────────────────────────────────────── -->
+  <div class="max-w-7xl mx-auto px-6 py-7 flex items-center justify-between">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-800">Processed Email Inbox</h1>
+      <p class="text-slate-500 mt-1 text-sm">All emails processed by the agent — with classification, KB context, and draft replies.</p>
+    </div>
+    <button onclick="loadEmails()" id="refreshBtn"
+      class="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 transition shadow-sm">
+      <i class="fa-solid fa-rotate-right" id="refreshIcon"></i> Refresh
+    </button>
+  </div>
+
+  <!-- ── Stats ─────────────────────────────────────────────────────────── -->
+  <div class="max-w-7xl mx-auto px-6 pb-5 grid grid-cols-2 sm:grid-cols-4 gap-4" id="statsRow">
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+      <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Total Processed</p>
+      <p class="text-3xl font-bold text-slate-800 mt-1" id="statTotal">—</p>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+      <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Replies Sent</p>
+      <p class="text-3xl font-bold text-emerald-600 mt-1" id="statSent">—</p>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+      <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Needs Review</p>
+      <p class="text-3xl font-bold text-amber-500 mt-1" id="statReview">—</p>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+      <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Follow-ups</p>
+      <p class="text-3xl font-bold text-blue-500 mt-1" id="statFollowup">—</p>
+    </div>
+  </div>
+
+  <!-- ── Filters ───────────────────────────────────────────────────────── -->
+  <div class="max-w-7xl mx-auto px-6 pb-4 flex flex-wrap gap-3">
+    <div class="relative flex-1 min-w-48">
+      <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+      <input id="searchBox" type="text" placeholder="Search sender, subject, body…"
+        oninput="applyFilters()"
+        class="w-full pl-8 pr-4 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300 transition" />
+    </div>
+    <select id="filterCat" onchange="applyFilters()"
+      class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-300 cursor-pointer">
+      <option value="">All categories</option>
+      <option value="billing">💳 Billing</option>
+      <option value="technical">🐛 Technical</option>
+      <option value="general">❓ General</option>
+      <option value="escalation">🔥 Escalation</option>
+      <option value="spam">🗑️ Spam</option>
+    </select>
+    <select id="filterUrg" onchange="applyFilters()"
+      class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-300 cursor-pointer">
+      <option value="">All urgencies</option>
+      <option value="urgent">🔴 Urgent</option>
+      <option value="high">🟠 High</option>
+      <option value="medium">🟡 Medium</option>
+      <option value="low">🟢 Low</option>
+    </select>
+    <select id="filterStatus" onchange="applyFilters()"
+      class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-300 cursor-pointer">
+      <option value="">All statuses</option>
+      <option value="sent">✅ Reply Sent</option>
+      <option value="review">👤 Needs Review</option>
+      <option value="followup">🕐 Has Follow-up</option>
+    </select>
+  </div>
+
+  <!-- ── Email list ─────────────────────────────────────────────────────── -->
+  <div class="max-w-7xl mx-auto px-6 pb-14">
+
+    <!-- Loading -->
+    <div id="listLoading" class="flex flex-col items-center justify-center py-20 text-slate-400">
+      <div class="w-10 h-10 border-4 border-indigo-100 border-t-indigo-500 rounded-full spin mb-4"></div>
+      <p class="text-sm">Loading inbox…</p>
+    </div>
+
+    <!-- Empty -->
+    <div id="listEmpty" class="hidden flex-col items-center justify-center py-20 text-center">
+      <div class="w-20 h-20 bg-indigo-50 rounded-2xl flex items-center justify-center mb-5">
+        <i class="fa-solid fa-inbox text-3xl text-indigo-300"></i>
+      </div>
+      <p class="text-slate-500 font-medium">No processed emails yet</p>
+      <p class="text-slate-400 text-xs mt-2">Go to the <a href="/test" class="text-indigo-500 hover:underline">Test page</a> to submit your first email</p>
+    </div>
+
+    <!-- No results -->
+    <div id="listNoResults" class="hidden flex flex-col items-center justify-center py-16 text-center">
+      <i class="fa-solid fa-filter-circle-xmark text-4xl text-slate-300 mb-4"></i>
+      <p class="text-slate-500 font-medium">No emails match your filters</p>
+      <button onclick="clearFilters()" class="mt-3 text-sm text-indigo-500 hover:underline">Clear filters</button>
+    </div>
+
+    <!-- Result count -->
+    <p id="resultCount" class="hidden text-xs text-slate-400 mb-3"></p>
+
+    <!-- Cards -->
+    <div id="emailList" class="space-y-3"></div>
+  </div>
+
+  <script>
+  /* ── Data ──────────────────────────────────────────────────────────────── */
+  let allEmails = [];
+  let expandedId = null;
+
+  /* ── Color maps ────────────────────────────────────────────────────────── */
+  const CAT_COLOR = {
+    billing:   'bg-blue-100   text-blue-700',
+    technical: 'bg-violet-100 text-violet-700',
+    general:   'bg-teal-100   text-teal-700',
+    escalation:'bg-red-100    text-red-700',
+    spam:      'bg-slate-100  text-slate-500',
+  };
+  const URG_COLOR = {
+    low:    'bg-green-100  text-green-700',
+    medium: 'bg-yellow-100 text-yellow-700',
+    high:   'bg-orange-100 text-orange-700',
+    urgent: 'bg-red-100    text-red-700',
+  };
+  const CAT_ICON = {
+    billing:'fa-credit-card', technical:'fa-bug', general:'fa-circle-question',
+    escalation:'fa-fire', spam:'fa-ban',
+  };
+
+  function badge(text, cls, icon) {
+    return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${cls}">
+      ${icon ? `<i class="fa-solid ${icon} text-[9px]"></i>` : ''}${text}
+    </span>`;
+  }
+
+  /* ── Load ──────────────────────────────────────────────────────────────── */
+  async function loadEmails() {
+    const icon = document.getElementById('refreshIcon');
+    icon.classList.add('spin');
+    document.getElementById('listLoading').classList.remove('hidden');
+    document.getElementById('listEmpty').classList.add('hidden');
+    document.getElementById('listNoResults').classList.add('hidden');
+    document.getElementById('emailList').innerHTML = '';
+    document.getElementById('resultCount').classList.add('hidden');
+
+    try {
+      const [emailsRes, statsRes] = await Promise.all([
+        fetch('/api/v1/emails/history'),
+        fetch('/api/v1/emails/history/stats'),
+      ]);
+      allEmails = await emailsRes.json();
+      const stats = await statsRes.json();
+      renderStats(stats);
+      applyFilters();
+    } catch (err) {
+      document.getElementById('listLoading').classList.add('hidden');
+      document.getElementById('emailList').innerHTML =
+        `<div class="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700">
+          <i class="fa-solid fa-circle-exclamation mr-2"></i>Failed to load: ${escHtml(err.message)}
+        </div>`;
+    } finally {
+      icon.classList.remove('spin');
+    }
+  }
+
+  function renderStats(s) {
+    document.getElementById('statTotal').textContent   = s.total    ?? 0;
+    document.getElementById('statSent').textContent    = s.sent     ?? 0;
+    document.getElementById('statReview').textContent  = s.needs_review ?? 0;
+    document.getElementById('statFollowup').textContent = s.with_followup ?? 0;
+  }
+
+  /* ── Filters ───────────────────────────────────────────────────────────── */
+  function applyFilters() {
+    const q      = document.getElementById('searchBox').value.toLowerCase();
+    const cat    = document.getElementById('filterCat').value;
+    const urg    = document.getElementById('filterUrg').value;
+    const status = document.getElementById('filterStatus').value;
+
+    const filtered = allEmails.filter(e => {
+      const matchQ = !q || [e.sender, e.subject, e.raw_body].some(f => (f||'').toLowerCase().includes(q));
+      const matchCat = !cat || e.category === cat;
+      const matchUrg = !urg || e.urgency === urg;
+      const matchStatus =
+        !status ||
+        (status === 'sent'     && e.reply_sent) ||
+        (status === 'review'   && e.needs_human_review) ||
+        (status === 'followup' && e.follow_up_date);
+      return matchQ && matchCat && matchUrg && matchStatus;
+    });
+
+    renderList(filtered);
+  }
+
+  function clearFilters() {
+    document.getElementById('searchBox').value = '';
+    document.getElementById('filterCat').value = '';
+    document.getElementById('filterUrg').value = '';
+    document.getElementById('filterStatus').value = '';
+    applyFilters();
+  }
+
+  /* ── Render list ───────────────────────────────────────────────────────── */
+  function renderList(emails) {
+    const loading    = document.getElementById('listLoading');
+    const empty      = document.getElementById('listEmpty');
+    const noResults  = document.getElementById('listNoResults');
+    const list       = document.getElementById('emailList');
+    const countEl    = document.getElementById('resultCount');
+
+    loading.classList.add('hidden');
+    list.innerHTML = '';
+
+    if (allEmails.length === 0) {
+      empty.classList.remove('hidden');
+      noResults.classList.add('hidden');
+      countEl.classList.add('hidden');
+      return;
+    }
+    empty.classList.add('hidden');
+
+    if (emails.length === 0) {
+      noResults.classList.remove('hidden');
+      countEl.classList.add('hidden');
+      return;
+    }
+    noResults.classList.add('hidden');
+
+    countEl.textContent = `Showing ${emails.length} of ${allEmails.length} email${allEmails.length !== 1 ? 's' : ''}`;
+    countEl.classList.remove('hidden');
+
+    emails.forEach(email => list.appendChild(buildCard(email)));
+  }
+
+  function buildCard(email) {
+    const id = email.message_id;
+    const isExpanded = expandedId === id;
+
+    const processed = email.processed_at
+      ? new Date(email.processed_at).toLocaleString(undefined, { dateStyle:'medium', timeStyle:'short' })
+      : '—';
+
+    const catC   = CAT_COLOR[email.category]  || 'bg-slate-100 text-slate-500';
+    const urgC   = URG_COLOR[email.urgency]   || 'bg-slate-100 text-slate-500';
+    const catI   = CAT_ICON[email.category]   || 'fa-tag';
+
+    // Status indicators
+    let statusBadges = '';
+    if (email.reply_sent)         statusBadges += badge('Sent',           'bg-emerald-100 text-emerald-700', 'fa-check');
+    if (email.needs_human_review) statusBadges += badge('Needs Review',   'bg-amber-100   text-amber-700',   'fa-user-clock');
+    if (email.follow_up_date)     statusBadges += badge('Follow-up',      'bg-blue-100    text-blue-700',    'fa-clock');
+    if (email.error)              statusBadges += badge('Error',          'bg-red-100     text-red-700',     'fa-circle-exclamation');
+    if (!statusBadges)            statusBadges  = badge('Processed',      'bg-slate-100   text-slate-500',   'fa-circle-check');
+
+    // Context count
+    const ctxCount = (email.context || []).length;
+
+    const card = document.createElement('div');
+    card.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm fade-in overflow-hidden';
+    card.id = `card-${id}`;
+
+    card.innerHTML = `
+      <!-- Header row (always visible) -->
+      <div class="px-5 py-4 cursor-pointer hover:bg-slate-50 transition select-none"
+           onclick="toggleCard('${id}')">
+        <div class="flex items-start gap-4">
+          <!-- Avatar -->
+          <div class="w-9 h-9 rounded-full flex-shrink-0 flex items-center justify-center font-bold text-sm text-white
+            ${email.category === 'escalation' ? 'bg-red-500' :
+              email.category === 'billing'    ? 'bg-blue-500' :
+              email.category === 'technical'  ? 'bg-violet-500' :
+              email.category === 'spam'       ? 'bg-slate-400' : 'bg-teal-500'}">
+            ${escHtml((email.sender || '?').charAt(0).toUpperCase())}
+          </div>
+          <!-- Main info -->
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-semibold text-slate-800 text-sm truncate max-w-xs">${escHtml(email.sender || '—')}</span>
+                <div class="flex gap-1.5">
+                  ${email.category ? badge(email.category, catC, catI) : ''}
+                  ${email.urgency  ? badge(email.urgency,  urgC, 'fa-bolt') : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-400 whitespace-nowrap">${processed}</span>
+                <i class="fa-solid fa-chevron-down text-slate-300 text-xs transition-transform ${isExpanded ? 'rotate-180' : ''}" id="chev-${id}"></i>
+              </div>
+            </div>
+            <p class="text-sm font-medium text-slate-700 mt-0.5 truncate">${escHtml(email.subject || '(no subject)')}</p>
+            <div class="flex items-center gap-2 mt-1.5 flex-wrap">
+              ${statusBadges}
+              ${ctxCount > 0 ? `<span class="text-xs text-slate-400"><i class="fa-solid fa-database mr-1"></i>${ctxCount} KB snippet${ctxCount !== 1 ? 's' : ''}</span>` : ''}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Expandable body -->
+      <div class="expand-body ${isExpanded ? 'expanded' : 'collapsed'}" id="body-${id}">
+        <div class="border-t border-slate-100 px-5 py-5 space-y-5">
+
+          <!-- Email body -->
+          <div>
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">
+              <i class="fa-solid fa-envelope mr-1.5"></i>Original Email
+            </p>
+            <div class="bg-slate-50 rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 whitespace-pre-wrap leading-relaxed max-h-48 overflow-y-auto font-mono">${escHtml(email.raw_body || '')}</div>
+          </div>
+
+          ${(email.context || []).length > 0 ? `
+          <!-- KB Context -->
+          <div>
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">
+              <i class="fa-solid fa-database mr-1.5"></i>Knowledge Base Context (${email.context.length} snippets)
+            </p>
+            <div class="space-y-2">
+              ${(email.context || []).map(s => {
+                const lines = s.split('\n');
+                const hdr = lines[0] || '';
+                const bdy = lines.slice(1).join('\n').trim();
+                return `<div class="bg-indigo-50 border border-indigo-100 rounded-lg px-3.5 py-2.5 text-xs">
+                  <p class="font-semibold text-indigo-600 mb-1">${escHtml(hdr)}</p>
+                  <p class="text-slate-600 leading-relaxed whitespace-pre-wrap">${escHtml(bdy)}</p>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>` : ''}
+
+          ${email.draft_reply ? `
+          <!-- Draft Reply -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+                <i class="fa-solid fa-reply mr-1.5"></i>Agent Draft Reply
+              </p>
+              <button onclick="copyText('draft-${id}')"
+                class="text-xs text-indigo-600 hover:text-indigo-800 font-medium flex items-center gap-1 transition" id="copybtn-${id}">
+                <i class="fa-solid fa-copy"></i> Copy
+              </button>
+            </div>
+            <textarea id="draft-${id}" readonly rows="8"
+              class="w-full border border-slate-200 bg-slate-50 rounded-xl px-4 py-3 text-sm text-slate-700 resize-none font-mono leading-relaxed">${escHtml(email.draft_reply)}</textarea>
+          </div>` : ''}
+
+          <!-- Meta row -->
+          <div class="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-400 border-t border-slate-100 pt-4">
+            <span><i class="fa-solid fa-fingerprint mr-1"></i>${escHtml(email.message_id || '')}</span>
+            ${email.follow_up_date ? `<span class="text-amber-600"><i class="fa-solid fa-clock mr-1"></i>Follow-up: ${new Date(email.follow_up_date).toLocaleDateString()}</span>` : ''}
+            ${email.review_reason  ? `<span class="text-amber-600"><i class="fa-solid fa-user-clock mr-1"></i>${escHtml(email.review_reason)}</span>` : ''}
+            ${email.error          ? `<span class="text-red-500"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${escHtml(email.error)}</span>` : ''}
+          </div>
+
+        </div>
+      </div>
+    `;
+
+    return card;
+  }
+
+  /* ── Toggle card expand ────────────────────────────────────────────────── */
+  function toggleCard(id) {
+    const body  = document.getElementById(`body-${id}`);
+    const chev  = document.getElementById(`chev-${id}`);
+    const isOpen = body.classList.contains('expanded');
+
+    if (isOpen) {
+      body.classList.replace('expanded', 'collapsed');
+      chev.style.transform = '';
+      expandedId = null;
+    } else {
+      // Close any open card
+      if (expandedId) {
+        const prev = document.getElementById(`body-${expandedId}`);
+        const pc   = document.getElementById(`chev-${expandedId}`);
+        if (prev) prev.classList.replace('expanded', 'collapsed');
+        if (pc)   pc.style.transform = '';
+      }
+      body.classList.replace('collapsed', 'expanded');
+      chev.style.transform = 'rotate(180deg)';
+      expandedId = id;
+    }
+  }
+
+  /* ── Copy helper ───────────────────────────────────────────────────────── */
+  function copyText(textareaId) {
+    const el = document.getElementById(textareaId);
+    if (!el) return;
+    const btnId = 'copybtn-' + textareaId.replace('draft-', '');
+    navigator.clipboard.writeText(el.value).then(() => {
+      const btn = document.getElementById(btnId);
+      if (btn) {
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> Copied!';
+        setTimeout(() => { btn.innerHTML = '<i class="fa-solid fa-copy"></i> Copy'; }, 2000);
+      }
+    });
+  }
+
+  function escHtml(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  /* ── Boot ──────────────────────────────────────────────────────────────── */
+  window.addEventListener('DOMContentLoaded', loadEmails);
+  </script>
+</body>
+</html>
